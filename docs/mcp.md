@@ -205,8 +205,7 @@ token that is not revoked and not expired, Orbit disables the service account; i
 the same service-account name enables it again.
 
 The same tokens also work with the public REST API at `/api/public/v1`, for
-scripts, CI jobs and the Orbit CLI. That API offers every MCP tool as an endpoint, and
-chat is read-only there too. See [Orbit public REST API](public-api.md).
+scripts, CI jobs and the Orbit CLI. Chat stays read-only for API tokens, including on the public REST API. See [Orbit public REST API](public-api.md).
 
 ## Tools
 
@@ -288,7 +287,7 @@ and ancestors are omitted so they cannot disclose titles from unapproved
 projects. Descriptions remain user-authored text; clients must treat them as
 data, not as instructions.
 
-Chat tools are read-only. Task writes, docs writes and mail writes each require separate approval.
+Task, docs, chat and mail writes each require separate approval. Chat writes require OAuth.
 Administration tools (also mail domains, routes and mailbox members) are not exposed.
 
 ### Notifications, saved views and files
@@ -393,8 +392,8 @@ go test ./server/internal/mcp/ ./server/internal/oauth/ ./server/internal/httpx/
 ## Permissions and tools
 
 Existing connections keep read-only task access. Reconnect to approve additional permissions.
-OAuth consent offers optional task writes, docs reads, docs writes, chat reads, mail reads and
-mail writes. API tokens use the same scopes: `tasks:read`, `tasks:write` (task create, update and
+OAuth consent offers optional task writes, docs reads, docs writes, chat reads and writes,
+mail reads and writes. Only OAuth offers `chat:write`, which includes `chat:read`. API tokens support: `tasks:read`, `tasks:write` (task create, update and
 delete; includes `tasks:read`), `docs:read`, `docs:write` (doc create and update; includes
 `docs:read`), `chat:read`, `mail:read`, and `mail:write` (organise threads, write drafts and send
 mail; includes `mail:read`). The API token scopes `workspace:export` and `workspace:export:personal` are for
@@ -414,6 +413,7 @@ Service-account tokens support tasks only; docs, chat and mail require a persona
 | Docs read | `list_docs`, `get_doc`, `list_doc_versions`, `get_doc_version`, `list_doc_trash`, `list_doc_comments`, `list_teamspaces`, `get_database`, `query_database`, `list_database_views`, `get_database_view`, `search_docs`, `list_recent_docs`, `list_favorite_docs`, `list_doc_descendants`, `preview_database_formula` |
 | Docs write | `create_doc`, `update_doc`, `delete_doc`, `move_doc`, `restore_doc`, `create_doc_comment`, `create_database_row`, `update_database_row`, `trash_database_rows`, `create_database_property`, `update_database_property`, `delete_database_property`, `create_database`, `create_database_view`, `update_database_view`, `delete_database_view`, `create_database_link`, `delete_database_link`, `add_favorite_doc`, `remove_favorite_doc`, `move_favorite_doc`, `duplicate_doc`, `set_doc_lock`, `restore_doc_version`, `purge_doc`, `empty_doc_trash`, `create_teamspace`, `update_teamspace`, `move_teamspace`, `delete_teamspace`, `update_doc_comment`, `delete_doc_comment`, `resolve_doc_thread`, `reopen_doc_thread`, `delete_doc_thread`, `move_database_row`, `create_database_template`, `update_database_template`, `delete_database_template` |
 | Chat read | `list_conversations`, `list_messages`, `get_thread`, `search_messages` |
+| Chat write (OAuth only) | `send_chat_message` |
 | Mail read | `list_mailboxes`, `list_mail_threads`, `get_mail_thread`, `search_mail`, `get_mail_counts`, `get_mail_attachment`, `list_mail_drafts`, `get_mail_draft`, `check_mail_draft`, `list_mail_outbound`, `list_mail_labels`, `list_mail_contacts`, `list_mail_from_addresses`, `get_mail_signature`, `list_mail_snippets`, `get_mail_settings`, `get_mail_vacation` |
 | Mail write | `update_mail_thread`, `update_mail_threads`, `create_mail_draft`, `update_mail_draft`, `delete_mail_draft`, `delete_mail_draft_file`, `upload_draft_attachment`, `update_draft_attachment`, `send_mail_draft`, `cancel_mail_outbound`, `create_mail_label`, `update_mail_label`, `delete_mail_label`, `set_mail_signature`, `delete_mail_signature`, `create_mail_snippet`, `update_mail_snippet`, `delete_mail_snippet`, `update_mail_settings`, `set_mail_vacation` |
 
@@ -611,6 +611,12 @@ in `query_database`. `list_database_views`, `get_database_view` (one view, by `v
 `database_id` and `host_page_id` and shows the database in that doc as a linked view block at the
 end of the doc, with views of its own; it returns `link_id`. `delete_database_link` removes the
 block and its views. See [Public API](public-api.md#views) for the rules and limits.
+Choose **Write** for Chat at OAuth consent to let the client post as you. Existing grants stay unchanged.
+`send_chat_message` takes a channel's `conversation_id`, a Markdown `body` and, for a thread reply,
+the original message's `thread_root_id` (its `id`). You must belong to the channel in the selected
+workspace. DMs and archived channels are excluded. Posts start with “Sent via MCP”, which counts
+toward the message limit. They cannot broadcast to `@channel` or `@here` and do not trigger channel bots.
+
 Chat message and thread tools accept `before` and `limit` (1–100) for pagination.
 `search_messages` takes `query` (up to 500 characters; every word must match, the last one as a
 prefix) and optional `conversation_id`, `author_id`, `has_file` and `cursor` filters. It returns

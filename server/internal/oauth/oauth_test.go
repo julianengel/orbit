@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/coollabsio/orbit/server/internal/apitokens"
 	"github.com/coollabsio/orbit/server/internal/httpx"
 	"github.com/coollabsio/orbit/server/internal/platform/db"
 	"github.com/coollabsio/orbit/server/internal/session"
@@ -57,6 +58,11 @@ func tokenForm(pairs ...string) string {
 // refresh_rotation_preserves_projects_and_reuse_revokes_the_family: register, authorize, approve, exchange the code
 // and refresh; a reused refresh token ends the whole family, and a code works once. Authenticate reads what the token endpoint issued.
 func TestAuthorizationCodeFlowAndRefreshReuse(t *testing.T) {
+	t.Run("default", func(t *testing.T) { checkGrant(t, "[]", false) })
+	t.Run("chat write", func(t *testing.T) { checkGrant(t, `["chat:write"]`, true) })
+}
+
+func checkGrant(t *testing.T, scopes string, write bool) {
 	testdb.EachBackendNamed(t, "go_d1b_oauth_", func(t *testing.T, database *db.Database) {
 		ctx := context.Background()
 		userID := testdb.User(t, database, "ada@example.com")
@@ -75,7 +81,7 @@ func TestAuthorizationCodeFlowAndRefreshReuse(t *testing.T) {
 		clientID := registered["client_id"].(string)
 		status, _, header := public.do("GET", "/oauth/authorize?"+tokenForm("response_type", "code", "client_id", clientID,
 			"redirect_uri", testCallback, "code_challenge", challenge, "code_challenge_method", "S256", "state", "st",
-			"resource", origin+"/mcp"), "", "")
+			"resource", origin+"/mcp", "scope", "tasks:read chat:write"), "", "")
 		_, requestID, found := strings.Cut(header.Get("Location"), "request=")
 		if status != http.StatusSeeOther || !found {
 			t.Fatalf("authorize: %d %s", status, header.Get("Location"))
@@ -85,7 +91,7 @@ func TestAuthorizationCodeFlowAndRefreshReuse(t *testing.T) {
 			t.Fatalf("consent: %d %v", status, consent)
 		}
 		status, approval, _ := user.do("POST", "/api/v1/oauth/consent/"+requestID, "application/json",
-			`{"csrf_token":"`+consent["csrf_token"].(string)+`","approved":true,"workspaces":[{"workspace_id":"`+
+			`{"csrf_token":"`+consent["csrf_token"].(string)+`","approved":true,"scopes":`+scopes+`,"workspaces":[{"workspace_id":"`+
 				workspaceID.String()+`","all_projects":true}]}`)
 		redirect, _ := url.Parse(approval["redirect_uri"].(string))
 		if status != http.StatusOK || redirect.Query().Get("state") != "st" {
@@ -104,12 +110,15 @@ func TestAuthorizationCodeFlowAndRefreshReuse(t *testing.T) {
 			t.Fatalf("authenticate: %v %v", principals, err)
 		}
 
+		if principals[0].Allows(apitokens.ChatWrite) != write {
+			t.Fatal("chat write must match consent")
+		}
 		refresh := tokenForm("grant_type", "refresh_token", "client_id", clientID, "refresh_token", issued["refresh_token"].(string))
 		status, rotated, _ := public.do("POST", "/oauth/token", "application/x-www-form-urlencoded", refresh)
 		if status != http.StatusOK || rotated["refresh_token"] == issued["refresh_token"] {
 			t.Fatalf("refresh: %d %v", status, rotated)
 		}
-		if principals, _ := state.Authenticate(ctx, rotated["access_token"].(string)); len(principals) != 1 {
+		if principals, _ := state.Authenticate(ctx, rotated["access_token"].(string)); len(principals) != 1 || principals[0].Allows(apitokens.ChatWrite) != write {
 			t.Fatal("the rotated access token does not authenticate")
 		}
 		// Reuse of the first refresh token ends the family: the rotated tokens stop working too.

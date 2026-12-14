@@ -22,13 +22,13 @@ const consentClient = createApiClient()
 type Pick = { selected: string[]; all: boolean }
 const NO_PICK: Pick = { selected: [], all: false }
 
-type Scope = 'tasks:write' | 'docs:read' | 'docs:write' | 'chat:read' | 'mail:read' | 'mail:write'
+type Scope = 'tasks:write' | 'docs:read' | 'docs:write' | 'chat:read' | 'chat:write' | 'mail:read' | 'mail:write'
 
-// Task read access comes with every grant, and chat has no write scope.
+// Task read access comes with every grant.
 const RESOURCES: ScopeResource<Scope>[] = [
   { name: 'Tasks', hint: 'In the selected projects', write: 'tasks:write' },
   { name: 'Docs', hint: 'Including private docs', read: 'docs:read', write: 'docs:write' },
-  { name: 'Chat', hint: 'Including private channels and direct messages', read: 'chat:read' },
+  { name: 'Chat', hint: 'Read includes private channels and DMs. Write also posts as you in joined channels.', read: 'chat:read', write: 'chat:write' },
   { name: 'Mail', hint: 'Your mailboxes and drafts. Write includes sending mail.', read: 'mail:read', write: 'mail:write' },
 ]
 

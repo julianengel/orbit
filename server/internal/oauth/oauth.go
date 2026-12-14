@@ -22,7 +22,7 @@ import (
 
 const scope = "tasks:read"
 
-var scopes = []string{"tasks:read", "tasks:write", "docs:read", "docs:write", "chat:read", "mail:read", "mail:write"}
+var scopes = []string{"tasks:read", "tasks:write", "docs:read", "docs:write", "chat:read", "chat:write", "mail:read", "mail:write"}
 
 func validScopes(value string) bool {
 	if value == "" || len(value) >= 128 {
@@ -104,13 +104,17 @@ func (s *State) Authenticate(ctx context.Context, token string) ([]*apitokens.Pr
 	}
 	var principals []*apitokens.Principal
 	for _, g := range grants {
+		granted := apitokens.ParseScopeList(grantedScopes(g.extra))
+		if contains(strings.Fields(g.extra), string(apitokens.ChatWrite)) {
+			granted = append(granted, apitokens.ChatWrite)
+		}
 		principal := func(projects []id.ID) *apitokens.Principal {
 			if projects == nil {
 				projects = []id.ID{}
 			}
 			return &apitokens.Principal{TokenID: g.grantID, WorkspaceID: g.workspaceID, ProjectIDs: projects,
 				AllProjects: g.allProjects != 0, CreatorID: g.userID, ActorID: g.userID,
-				Scopes: apitokens.ParseScopeList(grantedScopes(g.extra))}
+				Scopes: granted}
 		}
 		// An all-projects grant covers the live projects of today and stays valid without any.
 		if g.allProjects != 0 {

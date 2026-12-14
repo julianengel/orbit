@@ -35,10 +35,21 @@ const workspaceArgument = "workspace_id"
 
 var definitions = loadDefinitions()
 
+// toolScope also accepts OAuth-only scopes without making them valid API token inputs.
+type toolScope apitokens.Scope
+
+func (s *toolScope) UnmarshalText(text []byte) error {
+	if string(text) == string(apitokens.ChatWrite) {
+		*s = toolScope(apitokens.ChatWrite)
+		return nil
+	}
+	return (*apitokens.Scope)(s).UnmarshalText(text)
+}
+
 func loadDefinitions() []toolDef {
 	var items []struct {
-		Scope *apitokens.Scope `json:"scope"`
-		Tool  json.RawMessage  `json:"tool"`
+		Scope *toolScope      `json:"scope"`
+		Tool  json.RawMessage `json:"tool"`
 	}
 	if err := json.Unmarshal(toolsJSON, &items); err != nil {
 		panic("mcp: tools.json: " + err.Error())
@@ -52,7 +63,7 @@ func loadDefinitions() []toolDef {
 		if err := json.Unmarshal(item.Tool, &head); err != nil {
 			panic("mcp: tools.json: " + err.Error())
 		}
-		defs = append(defs, toolDef{name: head.Name, scope: item.Scope, raw: item.Tool, schema: head.InputSchema,
+		defs = append(defs, toolDef{name: head.Name, scope: (*apitokens.Scope)(item.Scope), raw: item.Tool, schema: head.InputSchema,
 			wide: withWorkspaceArgument(item.Tool, head.InputSchema)})
 	}
 	return defs

@@ -37,6 +37,8 @@ func (p *Principal) Allows(scope Scope) bool {
 		write = TasksWrite
 	case DocsRead:
 		write = DocsWrite
+	case ChatRead:
+		write = ChatWrite
 	case MailRead:
 		write = MailWrite
 	}

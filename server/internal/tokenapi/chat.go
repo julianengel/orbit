@@ -1,6 +1,6 @@
 package tokenapi
 
-// Chat: read-only conversations, messages, threads and search.
+// Chat reads and OAuth channel posts.
 
 import (
 	"context"
@@ -100,4 +100,13 @@ func (a *Authorized) SearchMessages(ctx context.Context, input chat.SearchInput)
 	p := a.principal
 	page, err := a.chatStore().SearchMessages(ctx, p.WorkspaceID, p.ActorID, input)
 	return page, hiddenChat(err)
+}
+
+func (a *Authorized) SendChatMessage(ctx context.Context, conversationID id.ID, root *id.ID, body string) (*chat.MessageRecord, error) {
+	if err := a.content(apitokens.ChatWrite); err != nil {
+		return nil, err
+	}
+	p := a.principal
+	message, err := a.chatStore().SendFromMCP(ctx, p.WorkspaceID, p.ActorID, conversationID, root, body)
+	return message, hiddenChat(err)
 }
