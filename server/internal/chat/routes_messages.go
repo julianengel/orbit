@@ -11,6 +11,7 @@ import (
 
 	"github.com/coollabsio/orbit/server/internal/httpx"
 	"github.com/coollabsio/orbit/server/internal/klipy"
+	"github.com/coollabsio/orbit/server/internal/live"
 	"github.com/coollabsio/orbit/server/internal/platform/id"
 )
 
@@ -156,6 +157,20 @@ func (h *routes) listMessages(c *httpx.Ctx) error {
 	}
 	page, err := h.store.ListMessages(c.Context(), k.workspaceID, k.actorID, conversationID, cursor)
 	return read(c, page, err)
+}
+
+// SendFromMCP publishes to members like a normal send. Do not feed automated posts
+// back into channel bots.
+func (s *Store) SendFromMCP(ctx context.Context, workspaceID, actorID, conversationID id.ID, root *id.ID, body string) (*MessageRecord, error) {
+	h := &routes{store: s, hub: live.Of(s.db)}
+	written, _, err := publish(ctx, h, workspaceID, actorID, func(ctx context.Context) (*Written[MessageRecord], error) {
+		return s.SendMessage(ctx, workspaceID, actorID, SendInput{ConversationID: conversationID, ThreadRootID: root, Body: body, Nonce: id.New().String(), fromMCP: true})
+	})
+	if err != nil {
+		return nil, err
+	}
+	PushChatMessage(s.db, &written.Value)
+	return &written.Value, nil
 }
 
 func (h *routes) sendMessage(c *httpx.Ctx) error {

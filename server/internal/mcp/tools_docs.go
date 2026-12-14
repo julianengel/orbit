@@ -205,6 +205,25 @@ func init() {
 		}
 		return map[string]any{"items": items(list)}, nil
 	})
+	register("send_chat_message", func(ctx context.Context, api *tokenapi.Authorized, args map[string]json.RawMessage) (any, error) {
+		var a struct {
+			ConversationID string  `json:"conversation_id"`
+			Body           string  `json:"body"`
+			ThreadRootID   *string `json:"thread_root_id"`
+		}
+		if err := decode(args, &a); err != nil {
+			return nil, err
+		}
+		conversation, err := id1(a.ConversationID)
+		if err != nil {
+			return nil, err
+		}
+		root, err := optionalID(a.ThreadRootID)
+		if err != nil {
+			return nil, err
+		}
+		return api.SendChatMessage(ctx, conversation, root, a.Body)
+	})
 	register("list_messages", func(ctx context.Context, api *tokenapi.Authorized, args map[string]json.RawMessage) (any, error) {
 		var a messagesArgs
 		if err := decode(args, &a); err != nil {

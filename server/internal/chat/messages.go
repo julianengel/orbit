@@ -40,6 +40,7 @@ type MessageCursor struct {
 }
 
 type SendInput struct {
+	fromMCP        bool
 	ConversationID id.ID
 	ThreadRootID   *id.ID
 	// The message this one quotes: a message of the same conversation.
@@ -322,6 +323,13 @@ func (s *Store) SendMessage(ctx context.Context, workspaceID, actorID id.ID, inp
 	if err != nil {
 		return nil, err
 	}
+	if input.fromMCP {
+		// Keep the marker visible even when the Markdown ends in an unclosed code block.
+		body = "Sent via MCP\n\n" + strings.NewReplacer("<!channel>", "@channel", "<!here>", "@here").Replace(body)
+		if _, err := cleanBody(body, false, maxChars); err != nil {
+			return nil, err
+		}
+	}
 	var media *MessageMediaRecord
 	if input.Media != nil {
 		if media, err = checkMedia(input.Media); err != nil {
@@ -355,6 +363,9 @@ func (s *Store) SendMessage(ctx context.Context, workspaceID, actorID id.ID, inp
 	}
 	conversationID := a.conversation.ID
 	if a.conversation.Kind == KindDm {
+		if input.fromMCP {
+			return nil, ErrNotFound
+		}
 		if err := requireDmNotBlocked(ctx, tx, conversationID, actorID); err != nil {
 			return nil, err
 		}
@@ -400,7 +411,7 @@ func (s *Store) SendMessage(ctx context.Context, workspaceID, actorID id.ID, inp
 		}
 	}
 	// @channel and @here do nothing in a thread.
-	broadcast := func(token string) bool { return root == nil && strings.Contains(body, token) }
+	broadcast := func(token string) bool { return !input.fromMCP && root == nil && strings.Contains(body, token) }
 	var threadRootID, stickerID *id.ID
 	if root != nil {
 		threadRootID = &root.ID

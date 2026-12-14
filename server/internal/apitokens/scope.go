@@ -15,6 +15,7 @@ const (
 	DocsRead                Scope = "docs:read"
 	DocsWrite               Scope = "docs:write"
 	ChatRead                Scope = "chat:read"
+	ChatWrite               Scope = "chat:write" // OAuth only. Keep out of AllScopes, which API tokens use.
 	MailRead                Scope = "mail:read"
 	MailWrite               Scope = "mail:write"
 	WorkspaceExport         Scope = "workspace:export"

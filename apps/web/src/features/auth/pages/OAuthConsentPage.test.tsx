@@ -72,7 +72,7 @@ for (const approved of [true, false]) {
   })
 }
 
-test('select all projects and permissions send every project and scope', async () => {
+for (const level of ['Read', 'Write']) test(`chat ${level} sends only selected permissions and projects`, async () => {
   const { fireEvent } = await import('@testing-library/react')
   const userEvent = (await import('@testing-library/user-event')).default.setup()
   let body: unknown
@@ -98,11 +98,13 @@ test('select all projects and permissions send every project and scope', async (
   await userEvent.click(view.getByRole('checkbox', { name: 'Select all' }))
   expect(view.getByRole('checkbox', { name: 'Two' }).getAttribute('aria-checked')).toBe('true')
   await userEvent.click(within(view.getByRole('group', { name: 'Tasks' })).getByRole('button', { name: 'Write' }))
-  await userEvent.click(within(view.getByRole('group', { name: 'Chat' })).getByRole('button', { name: 'Read' }))
+  const chat = within(view.getByRole('group', { name: 'Chat' }))
+  expect(chat.getByRole('button', { name: 'No access' }).getAttribute('aria-pressed')).toBe('true')
+  await userEvent.click(chat.getByRole('button', { name: level }))
   expect(within(view.getByRole('group', { name: 'Docs' })).getByRole('button', { name: 'No access' }).getAttribute('aria-pressed')).toBe('true')
   fireEvent.click(view.getByRole('button', { name: 'Allow selected access' }))
   await view.findByRole('textbox', { name: 'Callback URL' })
-  expect(body).toEqual({ csrf_token: 'nonce', approved: true, workspaces: [{ workspace_id: 'w1', project_ids: ['p1', 'p2'], all_projects: false }], scopes: ['tasks:write', 'chat:read'] })
+  expect(body).toEqual({ csrf_token: 'nonce', approved: true, workspaces: [{ workspace_id: 'w1', project_ids: ['p1', 'p2'], all_projects: false }], scopes: level === 'Write' ? ['tasks:write', 'chat:read', 'chat:write'] : ['tasks:write', 'chat:read'] })
 })
 
 test('one connection can cover several workspaces, each with its own projects', async () => {
